@@ -11,6 +11,7 @@
 :root{color-scheme:light dark;--sky:#4fb3e8;--ink:light-dark(#10223a,#e8f1f8);--bg:light-dark(#ffffff,#0b1726);--card:light-dark(#f4f8fb,#112237);--line:light-dark(#d6e3ec,#22384f);--mute:light-dark(#4a5d72,#9db1c4);--org:#ff7a1a;--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#10223a,#eaf5fc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 [dir=rtl] body,[dir=rtl] button,[dir=rtl] input,[dir=rtl] select,[dir=rtl] textarea{font-family:"IBM Plex Sans Arabic",Inter,sans-serif}
 h1,h2,h3{font-family:Outfit,"IBM Plex Sans Arabic",sans-serif;font-weight:600;line-height:1.1;margin:0}
@@ -75,7 +76,7 @@ button{cursor:pointer}
   <select id="fDom" aria-label="Domain"></select>
   <select id="fRisk" aria-label="Risk"></select>
   <select id="fUrg" aria-label="Urgency"></select>
-  <label class="sw"><input type="checkbox" id="hide"><span id="lHide">Hide completed</span></label>
+  <label class="sw"><input type="checkbox" id="hide"><span id="lHide">Hide confirmed section</span></label>
   <button class="btn" type="button" id="expand">Expand all</button>
   <button class="btn" type="button" id="reset">Reset</button>
   <span class="count" id="count" aria-live="polite"></span>
@@ -152,12 +153,19 @@ footer a{color:inherit}
 .box blockquote b{display:block;margin-bottom:4px}
 .box .note{font-size:13px;color:var(--mute)}
 .box a{color:inherit;font-weight:600}
+.toast{position:fixed;bottom:20px;inset-inline-start:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:calc(100% - 32px)}
+[dir=rtl] .toast{transform:translateX(50%)}
+.toast.on{opacity:1}
+.doneSec{border-top:3px solid #1f9d55;padding-top:18px}
+.doneSec>h2{color:#1f9d55}
+.dl{font-size:13px;font-weight:600;color:var(--mute)}
 .x{float:inline-end;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px}
 </style>
 <footer class="wrap" id="foot">
  <p id="refs">Standards: <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf">NIST SP 800-53 Rev. 5</a> and <a href="https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf">NIST Cybersecurity Framework 2.0</a> (Appendix A, CSF Core). Page numbers are the printed page numbers in the NIST SP 800-53 Rev. 5 page headers.</p>
  <p id="saveNote">Ticks and notes are saved in this browser only.</p>
 </footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT"><div class="box" id="popBox"></div></div>
 
 <script>
@@ -166,9 +174,9 @@ const DATA = {"domains":["Access Control & Identity Management","Network & Infra
 const T = {
  en:{kick:'BINF 711 · Cybersecurity audit · University client',lang:'العربية',h1:'Cybersecurity audit checklist',
   lDone:'confirmed complete',lHigh:'high-risk items open',lImm:'immediate items open',
-  q:'Search items or controls',allDom:'All domains',allRisk:'All risk levels',allUrg:'All urgencies',hide:'Hide completed',
+  q:'Search items or controls',allDom:'All domains',allRisk:'All risk levels',allUrg:'All urgencies',hide:'Hide confirmed section',
   expand:'Expand all',collapse:'Collapse all',reset:'Reset',resetQ:'Clear all ticks and notes?',yes:'Yes, clear',no:'Cancel',
-  shown:(a,b)=>`${a} of ${b} items shown`,item:'Item',done:'Confirmed',details:'Audit details',question:'Audit question',
+  shown:(a,b)=>`${a} of ${b} items shown`,openOf:(a,b)=>`${a} of ${b} items open`,doneH:'Confirmed items',doneP:'Items the client confirmed during the session. Untick an item to move it back to its domain.',moved:n=>`Item ${n} moved to Confirmed items`,back:n=>`Item ${n} moved back to its domain`,item:'Item',done:'Confirmed',details:'Audit details',question:'Audit question',
   actions:'Associated action items',risk:'Risk / Severity',urg:'Urgency',just:'Justification',
   std:'Standard & control',stdBtn:'Show standard text',notes:'Client response / outstanding issues',notesPh:'Write what the client said or what is still missing',
   tipRisk:{High:'High risk: serious damage if this gap is exploited.',Medium:'Medium risk: real but limited damage.'},
@@ -181,9 +189,9 @@ const T = {
   saveNote:'Ticks and notes are saved in this browser only.',planTitle:'Prioritized action plan (unresolved items)'},
  ar:{kick:'BINF 711 · تدقيق الأمن السيبراني · العميل: جامعة',lang:'English',h1:'قائمة تدقيق الأمن السيبراني',
   lDone:'بنود مؤكدة',lHigh:'بنود عالية الخطورة مفتوحة',lImm:'بنود فورية مفتوحة',
-  q:'ابحث في البنود أو الضوابط',allDom:'كل المجالات',allRisk:'كل مستويات الخطورة',allUrg:'كل مستويات الاستعجال',hide:'إخفاء البنود المكتملة',
+  q:'ابحث في البنود أو الضوابط',allDom:'كل المجالات',allRisk:'كل مستويات الخطورة',allUrg:'كل مستويات الاستعجال',hide:'إخفاء قسم البنود المؤكدة',
   expand:'توسيع الكل',collapse:'طي الكل',reset:'إعادة ضبط',resetQ:'مسح كل العلامات والملاحظات؟',yes:'نعم، امسح',no:'إلغاء',
-  shown:(a,b)=>`يظهر ${a} من ${b} بندًا`,item:'البند',done:'مؤكد',details:'تفاصيل التدقيق',question:'سؤال التدقيق',
+  shown:(a,b)=>`يظهر ${a} من ${b} بندًا`,openOf:(a,b)=>`${a} من ${b} بنود مفتوحة`,doneH:'البنود المؤكدة',doneP:'البنود التي أكدها العميل أثناء الجلسة. أزل العلامة عن أي بند لإعادته إلى مجاله.',moved:n=>`نُقل البند ${n} إلى البنود المؤكدة`,back:n=>`أُعيد البند ${n} إلى مجاله`,item:'البند',done:'مؤكد',details:'تفاصيل التدقيق',question:'سؤال التدقيق',
   actions:'الإجراءات المرتبطة',risk:'الخطورة',urg:'الاستعجال',just:'المبرر',
   std:'المعيار والضابط',stdBtn:'عرض نص المعيار',notes:'رد العميل / المشكلات القائمة',notesPh:'اكتب ما قاله العميل أو ما لا يزال ناقصًا',
   tipRisk:{High:'خطورة عالية: ضرر كبير إذا استُغلت هذه الثغرة.',Medium:'خطورة متوسطة: ضرر حقيقي لكنه محدود.'},
@@ -230,12 +238,12 @@ function renderStatic(){
  $('planHead').innerHTML=t.cols.map(c=>`<th>${esc(c)}</th>`).join('');
 }
 
-function card(it){
+function card(it,inDone){
  const t=L();
  return `<article class="item r-${it.risk}${done.has(it.n)?' done':''}" id="item-${it.n}" data-n="${it.n}">
  <label class="chk"><input type="checkbox" data-done="${it.n}" ${done.has(it.n)?'checked':''} aria-label="${esc(t.done)} ${it.n}">${esc(t.done)}</label>
  <div>
-  <div class="head"><span class="num">${esc(t.item)} ${it.n}</span><h3 class="ttl">${esc(tx(it,'title'))}</h3>
+  <div class="head"><span class="num">${esc(t.item)} ${it.n}</span>${inDone?`<span class="dl">${esc(dName(it.section))}</span>`:''}<h3 class="ttl">${esc(tx(it,'title'))}</h3>
    <span class="tags"><span class="tag ${it.risk}" tabindex="0" data-tip="${esc(t.tipRisk[it.risk])}">${esc(t.risk)}: ${esc(rName(it.risk))}</span><span class="tag" tabindex="0" data-tip="${esc(t.tipUrg[it.urg])}">${esc(uName(it.urg))}</span></span></div>
   <details${expanded?' open':''}><summary>${esc(t.details)}</summary>
    <div class="lab">${esc(t.question)}</div><div class="qa">${esc(tx(it,'q'))}</div>
@@ -249,10 +257,14 @@ function card(it){
 
 function renderMain(){
  const t=L();
+ const open=[...document.querySelectorAll('#main details[open]')].map(d=>d.closest('.item').dataset.n);
+ const conf=DATA.items.filter(i=>done.has(i.n));
  $('main').innerHTML=DATA.domains.map((d,k)=>{
-  const its=DATA.items.filter(i=>i.section===d);
-  return `<section class="sec" id="dom-${k+1}" data-dom="${esc(d)}"><h2>${esc(dName(d))}<small>${its.length} · ${esc(t.item)} ${its[0].n}–${its[its.length-1].n}</small></h2><p class="desc">${esc(ar()?AR_DDESC[k]:EN_DDESC[k])}</p><div class="list">${its.map(card).join('')}</div></section>`;
- }).join('')+`<div class="empty" id="empty" hidden>${esc(t.empty)}</div>`;
+  const its=DATA.items.filter(i=>i.section===d),left=its.filter(i=>!done.has(i.n));
+  if(!left.length)return '';
+  return `<section class="sec" id="dom-${k+1}" data-dom="${esc(d)}"><h2>${esc(dName(d))}<small>${esc(t.openOf(left.length,its.length))}</small></h2><p class="desc">${esc(ar()?AR_DDESC[k]:EN_DDESC[k])}</p><div class="list">${left.map(i=>card(i,false)).join('')}</div></section>`;
+ }).join('')+(conf.length?`<section class="sec doneSec" id="confirmed"><h2>${esc(t.doneH)}<small>${conf.length}/${DATA.items.length}</small></h2><p class="desc">${esc(t.doneP)}</p><div class="list">${conf.map(i=>card(i,true)).join('')}</div></section>`:'')+`<div class="empty" id="empty" hidden>${esc(t.empty)}</div>`;
+ for(const n of open){const el=document.querySelector(`#item-${n} details`);if(el)el.open=true}
  filter();
 }
 
@@ -265,6 +277,7 @@ function filter(){
   el.hidden=!ok;if(ok)shown++;
  }
  document.querySelectorAll('.sec').forEach(s=>s.hidden=!s.querySelector('.item:not([hidden])'));
+ if(S.hide&&$('confirmed'))$('confirmed').hidden=true;
  $('empty').hidden=shown>0;
  $('count').textContent=L().shown(shown,DATA.items.length);
 }
@@ -292,6 +305,7 @@ function openPop(n){
  $('pop').classList.add('on');$('popX').focus();
 }
 const closePop=()=>$('pop').classList.remove('on');
+let tt;function toast(m){const el=$('toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
 
 function confirmReset(){
  const t=L();
@@ -303,7 +317,7 @@ function confirmReset(){
 
 document.addEventListener('change',e=>{
  const n=+e.target.dataset.done;
- if(n){e.target.checked?done.add(n):done.delete(n);S.done=[...done];save();$('item-'+n).classList.toggle('done',e.target.checked);renderStats();if(S.hide)filter()}
+ if(n){const on=e.target.checked;on?done.add(n):done.delete(n);S.done=[...done];save();renderMain();renderStats();toast(on?L().moved(n):L().back(n))}
 });
 document.addEventListener('input',e=>{const n=+e.target.dataset.note;if(n){S.notes[n]=e.target.value;if(!e.target.value)delete S.notes[n];save();renderStats()}});
 document.addEventListener('click',e=>{const n=+e.target.dataset.std;if(n)openPop(n);if(e.target.id==='popX'||e.target===$('pop'))closePop()});
